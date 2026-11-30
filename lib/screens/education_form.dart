@@ -176,7 +176,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                value: _level,
+                initialValue: _level,
                 decoration: const InputDecoration(
                   labelText: 'Education Level',
                   border: OutlineInputBorder(),
