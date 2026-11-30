@@ -41,3 +41,18 @@ Dalam pengerjaan Tugas 7, saya menggunakan ChatGPT (OpenAI) sebagai alat bantu. 
 #### AI Disclosure Tugas 8
 
 Dalam pengerjaan Tugas 8, tidak ada penggunaan AI.
+
+
+### Tugas 9
+
+1. @JsonSerializable(fieldRename: FieldRename.snake) digunakan agar nama field di Flutter otomatis menyesuaikan format JSON Django. Misalnya, educationImageUrl akan menjadi education_image_url. Sementara itu, @JsonKey(includeToJson: false) mencegah ID ikut dikirim karena ID Education dibuat langsung oleh Django. Dengan cara ini, kita bisa menghindari kesalahan format data atau ID yang seharusnya dibuat oleh server malah dikirim dari Flutter.
+
+2. Future diletakkan di dalam initState() supaya permintaan API hanya dijalankan saat halaman pertama kali dibuka, bukan setiap kali widget melakukan rebuild. Kalau Future dibuat di dalam build(), permintaan GET bisa terkirim berulang kali. ApiException digunakan agar kita bisa mengetahui penyebab request gagal melalui status HTTP, misalnya 401 karena token tidak valid atau 403 karena tidak memiliki izin. Jadi, aplikasi bisa menangani setiap error dengan lebih tepat daripada hanya mengembalikan null.
+
+3. SessionAuthentication menggunakan session dan cookie Django, sehingga cocok untuk website yang diakses melalui browser. Sementara itu, TokenAuthentication menggunakan token yang dikirim melalui header Authorization, sehingga lebih sesuai untuk aplikasi Flutter yang berkomunikasi dengan backend melalui API. SessionAuthentication tetap diaktifkan agar website Django yang sudah ada tetap bisa menggunakan sistem login sebelumnya, sedangkan aplikasi mobile menggunakan token untuk autentikasi.
+
+4. Job build menggunakan very_good_workflows untuk menjalankan pemeriksaan seperti code generation, pengecekan format kode, static analysis dengan flutter analyze, serta testing dan coverage. Setelah job tersebut berhasil, build_apk akan membuat APK release dan mengunggahnya sebagai artefak app-release-apk yang bisa diunduh dari GitHub Actions. File *.g.dart dimasukkan ke .gitignore karena file tersebut dihasilkan otomatis oleh build_runner, jadi tidak perlu disimpan di Git. CI tetap bisa menggunakannya karena proses generate dijalankan sebelum aplikasi dianalisis dan dibangun.
+
+#### AI Disclosure Tugas 9
+
+Dalam pengerjaan Tugas 8, Saya menggunakan ChatGPT sebagai alat bantu. AI membantu dalam penyusunan halaman Education, serta konfigurasi GitHub Actions. Saya tetap memeriksa dan menyesuaikan kode dengan proyek yang sudah ada, kemudian melakukan pengujian secara mandiri untuk memastikan fitur berjalan dengan baik. Tidak semua saran AI langsung digunakan karena beberapa bagian perlu disesuaikan dengan model dan struktur aplikasi saya.
