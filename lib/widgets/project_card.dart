@@ -4,6 +4,7 @@ import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -57,13 +58,41 @@ class ItemCard extends StatelessWidget {
             return;
           }
 
-          if (item.name == "Tambah Education") {
+          if (item.name == "Lihat Education") {
             Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const EducationListScreen(),
+              ),
+            );
+
+            return;
+          }
+
+          if (item.name == "Tambah Education") {
+            final allowed = await ensureLoggedIn(context);
+
+            if (!context.mounted || !allowed) return;
+
+            final added = await Navigator.push<bool>(
               context,
               MaterialPageRoute(
                 builder: (context) => const EducationFormPage(),
               ),
             );
+
+            if (!context.mounted) return;
+
+            if (added == true) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const EducationListScreen(),
+                ),
+              );
+            }
+
+            return;
           }
 
           if (item.name == "Login") {

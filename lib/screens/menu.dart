@@ -27,8 +27,8 @@ class MyHomePage extends StatelessWidget {
       ItemHomepage("Lihat Proyek", Icons.folder, Colors.blue),
       ItemHomepage("Tambah Proyek", Icons.add_circle, Colors.teal),
       ItemHomepage("Lihat Education", Icons.school, Colors.green),
+      ItemHomepage("Tambah Education", Icons.add_circle, Colors.deepPurple),
       ItemHomepage("Lihat Experience", Icons.work, Colors.orange),
-
       if (isLoggedIn)
         ItemHomepage("Logout", Icons.logout, Colors.red)
       else
