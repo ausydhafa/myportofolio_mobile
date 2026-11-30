@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -11,14 +17,17 @@ class EducationFormPage extends StatefulWidget {
 class _EducationFormPageState extends State<EducationFormPage> {
   final _formKey = GlobalKey<FormState>();
 
-  String _institution = "";
-  String _educationLevel = "S1";
-  String _major = "";
-  String _startYear = "";
-  String _endYear = "";
+  String _school = '';
+  String _level = 'SMA';
+  String _year = '';
+  String _imageUrl = '';
+
+  bool _isSubmitting = false;
 
   // Pilihan jenjang pendidikan.
-  final List<String> _educationLevels = [
+  final List<String> _levels = [
+    'SD',
+    'SMP',
     'SMA/SMK',
     'D3',
     'D4',
@@ -28,231 +37,227 @@ class _EducationFormPageState extends State<EducationFormPage> {
     'Lainnya',
   ];
 
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    // Check authentication before submitting.
+    final allowed = await ensureLoggedIn(context);
+
+    if (!mounted || !allowed) return;
+
+    final token = context.read<AuthState>().token;
+
+    if (token == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please login first.')));
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final education = Education(
+        school: _school.trim(),
+        level: _level,
+        year: int.parse(_year.trim()),
+        educationImageUrl: _imageUrl.trim(),
+      );
+
+      final result = await context.read<ApiClient>().createEducation(
+        education,
+        token: token,
+      );
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Education Saved!'),
+            content: Text('${result.school} has been added successfully.'),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('OK'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      // Return true so the previous screen can refresh its list.
+      Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        // Token may have been revoked.
+        try {
+          await context.read<AuthState>().logout();
+        } catch (_) {
+          // AuthState clears the local token in finally.
+        }
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your session has expired. Please login again.'),
+          ),
+        );
+
+        await ensureLoggedIn(context);
+      } else {
+        String message;
+
+        if (error.statusCode == 403) {
+          message = 'You do not have permission to add Education.';
+        } else if (error.statusCode == 400) {
+          message = 'Invalid Education data. Please check your input.';
+        } else {
+          message = 'Failed to save Education. Error: ${error.statusCode}';
+        }
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('An error occurred: $error')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Center(child: Text('Add Education Form')),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Add Education')),
       drawer: const LeftDrawer(),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // === Nama Institusi ===
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: TextFormField(
-                  decoration: InputDecoration(
-                    hintText: "Contoh: Universitas Indonesia",
-                    labelText: "Nama Institusi",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                  ),
-                  onChanged: (String? value) {
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'School / Institution',
+                  hintText: 'Example: SMA Negeri 1',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  _school = value;
+                },
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'School name cannot be empty!';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              DropdownButtonFormField<String>(
+                value: _level,
+                decoration: const InputDecoration(
+                  labelText: 'Education Level',
+                  border: OutlineInputBorder(),
+                ),
+                items: _levels.map((level) {
+                  return DropdownMenuItem(value: level, child: Text(level));
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
                     setState(() {
-                      _institution = value!;
+                      _level = value;
                     });
-                  },
-                  validator: (String? value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return "Nama institusi tidak boleh kosong!";
-                    }
+                  }
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              TextFormField(
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Year',
+                  hintText: 'Example: 2023',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  _year = value;
+                },
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Year cannot be empty!';
+                  }
+
+                  final year = int.tryParse(value.trim());
+
+                  if (year == null || value.trim().length != 4 || year < 1900) {
+                    return 'Enter a valid 4-digit year!';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'Education Image URL (Optional)',
+                  hintText: 'https://example.com/image.jpg',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  _imageUrl = value;
+                },
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
                     return null;
-                  },
-                ),
+                  }
+
+                  final uri = Uri.tryParse(value.trim());
+
+                  if (uri == null ||
+                      !uri.hasScheme ||
+                      !['http', 'https'].contains(uri.scheme) ||
+                      uri.host.isEmpty) {
+                    return 'Enter a valid HTTP or HTTPS URL!';
+                  }
+
+                  return null;
+                },
               ),
 
-              // === Jenjang Pendidikan ===
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: DropdownButtonFormField<String>(
-                  decoration: InputDecoration(
-                    labelText: "Jenjang Pendidikan",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                  ),
-                  initialValue: _educationLevel,
-                  items: _educationLevels
-                      .map(
-                        (level) =>
-                            DropdownMenuItem(value: level, child: Text(level)),
-                      )
-                      .toList(),
-                  onChanged: (String? newValue) {
-                    setState(() {
-                      _educationLevel = newValue!;
-                    });
-                  },
-                ),
-              ),
+              const SizedBox(height: 24),
 
-              // === Program Studi ===
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: TextFormField(
-                  decoration: InputDecoration(
-                    hintText: "Contoh: Sistem Informasi",
-                    labelText: "Program Studi",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                  ),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _major = value!;
-                    });
-                  },
-                  validator: (String? value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return "Program studi tidak boleh kosong!";
-                    }
-                    return null;
-                  },
-                ),
-              ),
-
-              // === Tahun Mulai ===
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: TextFormField(
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: "Contoh: 2024",
-                    labelText: "Tahun Mulai",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                  ),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _startYear = value!;
-                    });
-                  },
-                  validator: (String? value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return "Tahun mulai tidak boleh kosong!";
-                    }
-
-                    if (value.trim().length != 4 ||
-                        int.tryParse(value.trim()) == null) {
-                      return "Masukkan tahun dengan 4 digit!";
-                    }
-
-                    return null;
-                  },
-                ),
-              ),
-
-              // === Tahun Selesai ===
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: TextFormField(
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: "Kosongkan jika masih berlangsung",
-                    labelText: "Tahun Selesai (Opsional)",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                  ),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _endYear = value!;
-                    });
-                  },
-                  validator: (String? value) {
-                    // Tahun selesai boleh kosong.
-                    if (value == null || value.trim().isEmpty) {
-                      return null;
-                    }
-
-                    if (value.trim().length != 4 ||
-                        int.tryParse(value.trim()) == null) {
-                      return "Masukkan tahun dengan 4 digit!";
-                    }
-
-                    final startYear = int.tryParse(_startYear.trim());
-                    final endYear = int.tryParse(value.trim());
-
-                    if (startYear != null &&
-                        endYear != null &&
-                        endYear < startYear) {
-                      return "Tahun selesai tidak boleh sebelum tahun mulai!";
-                    }
-
-                    return null;
-                  },
-                ),
-              ),
-
-              // === Tombol Simpan ===
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: ElevatedButton(
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStateProperty.all(Colors.indigo),
-                    ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (dialogContext) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Education berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Nama Institusi: $_institution'),
-                                    Text(
-                                      'Jenjang Pendidikan: $_educationLevel',
-                                    ),
-                                    Text('Program Studi: $_major'),
-                                    Text('Tahun Mulai: $_startYear'),
-                                    Text(
-                                      'Tahun Selesai: ${_endYear.trim().isEmpty ? "Masih berlangsung" : _endYear}',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
-                                    _formKey.currentState!.reset();
-
-                                    setState(() {
-                                      _institution = "";
-                                      _educationLevel = "S1";
-                                      _major = "";
-                                      _startYear = "";
-                                      _endYear = "";
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Simpan",
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isSubmitting ? null : _submit,
+                  child: _isSubmitting
+                      ? const CircularProgressIndicator()
+                      : const Text('Save'),
                 ),
               ),
             ],
